@@ -178,7 +178,13 @@ function App() {
       setHarvests([newHarvest.data, ...harvests]);
       setMessage(newHarvest.message);
       setError(false);
-
+      setBrErrors({
+          code: "",
+          name: "",
+          cropType: "",
+          quantity: "",
+          date: "",
+        });
     } catch (error) {
       console.log("không thể gọi api");
     }

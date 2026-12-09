@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react"
-const BASE_URL = import.meta.env.VITE_API_URL_HARVEST;
-const BASE_URL_CROP = import.meta.env.VITE_API_URL_CROPTYPE;
 import TableContent from "./components/TableContent";
 import ModelDelete from "./components/ModelDelete";
 import TableView from "./components/TableView";
 import TableAdd from "./components/TableAdd";
+import harvestService from "./services/harvestService";
+import cropTypeService from "./services/cropTypeService";
+
 function App() {
   const [nullList, setNullList] = useState(false);
   const [harvests, setHarvests] = useState([]);
@@ -38,17 +39,14 @@ function App() {
     //lấy danh sách harvest 
     const callAPI = async () => {
       try {
-        const res = await fetch(BASE_URL);
-        if (res.ok) {
-          const harvests = await res.json();
-          if (harvests.data === null) {
-            setNullList(true);
-            setHarvests([]);
-          } else {
-            setHarvests(harvests.data);
-            setNullList(false);
-          }
-
+        const res = await harvestService.getAll();
+        const harvests = res.data;
+        if (harvests === null) {
+          setNullList(true);
+          setHarvests([]);
+        } else {
+          setHarvests(harvests);
+          setNullList(false);
         }
       } catch (error) {
         console.log("Không thể tải dữ liệu lên");
@@ -63,34 +61,28 @@ function App() {
 
   const handleSearch = async (keyword) => {
     try {
-      const res = await fetch(`${BASE_URL}/search?keyword=${keyword}`);
-      if (res.ok) {
-        const harvests = await res.json();
-        if (harvests.data === null) {
-          setNullList(true);
-          setHarvests([]);
-        } else {
-          setHarvests(harvests.data);
-          setNullList(false);
-        }
+      const res = await harvestService.searchByName(keyword);
+      const harvests = res.data;
+      if (harvests === null) {
+        setNullList(true);
+        setHarvests([]);
+      } else {
+        setHarvests(harvests);
+        setNullList(false);
       }
     } catch (error) {
-      setError(true);
-      setMessage(error);
       console.log("Không thể gọi API!!!!");
     }
   }
 
   const handleDelete = async (id) => {
     try {
-      const res = await fetch(`${BASE_URL}/${id}`, { "method": "delete" });
-      if (res.ok) {
-        const message = await res.json();
-        setMessage(message.message);
-        setHarvests(harvests.filter((harvest) => { return harvest.id !== id }));
-        setShowConfrimDelete(false);
-        setHarvest({});
-      }
+      const res = await harvestService.delete(id);
+      const message = res.message;
+      setMessage(message);
+      setHarvests(harvests.filter((harvest) => { return harvest.id !== id }));
+      setShowConfrimDelete(false);
+      setHarvest({});
     } catch (error) {
       setError(true);
       setMessage("Delete fail!!!!");
@@ -116,11 +108,9 @@ function App() {
 
   const handleView = async (id) => {
     try {
-      const res = await fetch(`${BASE_URL}/${id}`);
-      if (res.ok) {
-        const harvest = await res.json();
-        setHarvest(harvest.data);
-      }
+      const res = await harvestService.getById(id);
+      const harvest = res.data;
+      setHarvest(harvest);
     } catch (error) {
       setError(true);
       setMessage(error);
@@ -136,11 +126,9 @@ function App() {
     setShowTable(false);
     // lấy croptype
     try {
-      const res = await fetch(BASE_URL_CROP);
-      if (res.ok) {
-        const cropTypes = await res.json();
-        setListCropType(cropTypes.data);
-      }
+      const res = await cropTypeService.getAll();
+      const cropTypes = res.data;
+      setListCropType(cropTypes);
     } catch (error) {
       console.log("Không thể tải dữ liệu lên");
     }
@@ -167,21 +155,10 @@ function App() {
       cropType: parseInt(raw.cropType),
     }
     try {
-      const res = await fetch(`${BASE_URL}/create`, { "method": "post", "headers": { "Content-Type": "application/json" }, "body": JSON.stringify(/** đưa payload vào đây */payload) });
-      const newHarvest = await res.json();
-      if (!res.ok) {
-        const errors = newHarvest.data || {};
-        setBrErrors({
-          code: errors.code ?? "",
-          name: errors.name ?? "",
-          cropType: errors.cropType ?? "",
-          quantity: errors.quantity ?? "",
-          date: errors.date ?? "",
-        });
-        return;
-      }
-      setHarvests([newHarvest.data, ...harvests]);
-      setMessage(newHarvest.message);
+      const res = await harvestService.create(payload);
+      const newHarvest = res.data;
+      setHarvests([newHarvest, ...harvests]);
+      setMessage(res.message);
       setError(false);
       setBrErrors({
         code: "",
@@ -190,8 +167,15 @@ function App() {
         quantity: "",
         date: "",
       });
-    } catch (error) {
-      console.log("không thể gọi api");
+    } catch (errors) {
+      const fieldErrors = errors.response.data.data;
+      setBrErrors({
+        code: fieldErrors.code ?? "",
+        name: fieldErrors.name ?? "",
+        cropType: fieldErrors.cropType ?? "",
+        quantity: fieldErrors.quantity ?? "",
+        date: fieldErrors.date ?? "",
+      });
     }
   }
   return (
@@ -202,7 +186,7 @@ function App() {
 
       <TableView showView={showView} handleBack={handleBack} harvest={harvest} />
 
-      <TableAdd showAdd={showAdd} error={error} handleAdd={handleAdd} brErrors={brErrors} listCropType={listCropType} handleCloseAdd={handleCloseAdd} />
+      <TableAdd showAdd={showAdd} error={error} handleAdd={handleAdd} brErrors={brErrors} listCropType={listCropType} handleCloseAdd={handleCloseAdd} message={message}/>
     </>
 
   )
